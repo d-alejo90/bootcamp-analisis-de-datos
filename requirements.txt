@@ -13,7 +13,6 @@ tabula-py>=2.7.0
 sqlalchemy>=2.0.0
 psycopg2-binary>=2.9.0
 pymysql>=1.0.0
-sqlite3
 
 # Visualization
 matplotlib>=3.7.0

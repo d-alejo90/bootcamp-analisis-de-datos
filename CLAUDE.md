@@ -39,14 +39,11 @@ trabajo-final/
 
 ### Installation
 ```bash
-# Create virtual environment
-python -m venv venv
-source venv/bin/activate  # Linux/Mac
-# or
-venv\\Scripts\\activate  # Windows
+# Create conda environment from environment.yml
+conda env create -f environment.yml
 
-# Install dependencies
-pip install -r requirements.txt
+# Activate conda environment
+conda activate trabajo-final
 
 # Create environment file
 cp .env.template .env
