@@ -30,7 +30,7 @@ wheels/
 .ipynb_checkpoints
 
 # Data files
-data/raw/*
+# data/raw/*
 data/processed/*
 data/external/*
 !data/raw/.gitkeep

@@ -1,0 +1,352 @@
+================================================================================
+METODOLOGÍA - ANÁLISIS DE DINÁMICAS LABORALES Y EMPRESARIALES EN EL QUINDÍO
+Estructura en 3-4 Slides
+================================================================================
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║ SLIDE 1: METODOLOGÍA - RECOLECCIÓN Y EXTRACCIÓN DE DATOS                  ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+FUENTES DE DATOS
+----------------
+
+• **Gran Encuesta Integrada de Hogares (GEIH) - DANE**
+  - Archivo: anex-GEIH-jul2025.xlsx (21 hojas, 3.15 MB)
+  - Datos de Armenia extraídos de 4 hojas relevantes
+  - Indicadores: Tasas de desempleo, ocupación, población activa
+  - Cobertura: 2007-2025 (221 períodos trimestrales)
+
+• **Registro Mercantil - Cámara de Comercio del Quindío**
+  - P_NATURAL_JURIDICA.xlsx: 27,088 empresas registradas
+  - ESTABLECIMIENTOS.xlsx: 25,286 establecimientos comerciales
+  - ESADL.xlsx: 1,193 entidades de economía solidaria
+  - Variables: NIT, razón social, sector CIIU, personal, municipio
+
+PROCESO DE EXTRACCIÓN
+----------------------
+
+1. **Exploración de estructura de archivos Excel**
+   - Identificación de hojas con datos de Armenia
+   - Detección automática de filas de encabezados y períodos
+   - Manejo de celdas combinadas con años cambiantes
+
+2. **Extracción automatizada con mappers personalizados**
+   - ExcelMapper: Lectura y validación de archivos
+   - BusinessRegistryMapper: Procesamiento específico de registro mercantil
+   - Extracción de metadatos (nombres de archivo, fechas, hojas)
+
+3. **Consolidación de datasets**
+   - GEIH: 5,083 registros consolidados de 4 hojas
+   - Registro Mercantil: 53,567 registros totales
+
+[PANTALLAZO SUGERIDO]
+→ Código: Función extract_armenia_data() (armenia_geih_data_preparation.ipynb)
+→ Muestra la búsqueda de "Armenia" y extracción de períodos con años
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║ SLIDE 2: METODOLOGÍA - LIMPIEZA Y VALIDACIÓN DE DATOS                     ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+ESTANDARIZACIÓN DE DATOS
+-------------------------
+
+• **Conversión de tipos de datos**
+  - Fechas: YYYYMMDD (int) → datetime con año, mes, trimestre
+  - Ejemplo: 20150730 → 2015-07-30
+
+• **Extracción de información estructurada**
+  - Códigos CIIU: "G4752 ** Comercio de..." → Código: G4752, Sector: G
+  - Municipios: "63001 - ARMENIA" → Código: 63001, Nombre: ARMENIA
+
+• **Normalización de texto**
+  - Mayúsculas y eliminación de espacios extras
+  - Corrección de caracteres mal codificados (Ã± → ñ)
+  - Estandarización de abreviaturas (LTDA → LIMITADA)
+
+MANEJO DE VALORES FALTANTES
+----------------------------
+
+• **Estrategias específicas por campo:**
+
+  Campo                 | Estrategia           | Justificación
+  --------------------|---------------------|--------------------------------
+  NIT                 | Eliminar registro   | Crítico para identificación
+  ACTIVIDAD           | "NO ESPECIFICADA"   | Permite conservar registro
+  TAM-EMPRESA         | Moda (MICRO)        | Más común en el Quindío
+  EMAIL               | "NO REGISTRADO"     | No crítico para análisis
+  REPRESENTANTE_LEGAL | "NO REGISTRADO"     | Opcional en algunos casos
+
+• **Resultados de limpieza:**
+  - P_NATURAL_JURIDICA: 63 registros sin NIT eliminados (0.2%)
+  - Completitud final: >99% en campos críticos
+
+DETECCIÓN DE OUTLIERS - PROBLEMA CRÍTICO
+-----------------------------------------
+
+• **Problema identificado en columna PERSONAL (empleados):**
+  - Total inicial: 2,303,028,153 empleados (P_NATURAL_JURIDICA)
+  - Población empleada Quindío esperada: ~215,000
+  - Ratio: 10,712x → IMPOSIBLE
+
+• **Causas identificadas:**
+  - Valores máximos int32: 2,147,483,647 (error de sistema)
+  - Confusión con montos monetarios (ingresos, activos)
+  - Errores de captura manual
+
+• **Métodos de detección:**
+  - IQR (Rango Intercuartílico): 40% outliers detectados
+  - Z-Score (|z| > 3): 3 valores extremos identificados
+
+[PANTALLAZO SUGERIDO 1]
+→ Gráfica: Box plot de PERSONAL antes de limpieza (escala log)
+→ Muestra la magnitud del problema con outliers
+
+[PANTALLAZO SUGERIDO 2]
+→ Tabla: Top 10 valores más altos de PERSONAL
+→ Evidencia valores imposibles (2.1 billones, 59 millones, etc.)
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║ SLIDE 3: METODOLOGÍA - CORRECCIÓN DE OUTLIERS Y ANÁLISIS DE CALIDAD       ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+ESTRATEGIAS DE CORRECCIÓN EVALUADAS
+------------------------------------
+
+Estrategia      | Umbral         | Registros Afectados | Total PERSONAL Final
+----------------|----------------|---------------------|---------------------
+CONSERVADORA    | > 1,700        | 18 (0.08%)          | ~64,500 ✓
+MODERADA        | > 478 (P99.9)  | 28 (0.10%)          | ~56,500
+ESTRICTA        | > 25 (P99)     | 269 (0.99%)         | ~38,000
+
+• **Estrategia seleccionada: CONSERVADORA**
+  - Elimina solo valores claramente erróneos (>1,700 empleados)
+  - Afecta mínimamente los datos (0.08% de registros)
+  - Resultado realista para el contexto del Quindío
+  - Mantiene empresas medianas y grandes legítimas
+
+IMPACTO DE LA LIMPIEZA
+----------------------
+
+• **Antes de limpieza:**
+  - Registros: 27,088
+  - Total PERSONAL: 2,303,028,153
+  - Máximo: 2,147,483,647 (límite int32)
+  - Media: 85,020 empleados/empresa
+
+• **Después de limpieza:**
+  - Registros: 27,070 (18 eliminados)
+  - Total PERSONAL: 64,506
+  - Máximo: 1,664 empleados
+  - Media: 2.4 empleados/empresa ✓ REALISTA
+
+• **Reducción:** 99.997% en total (de 2.3 billones a 64k)
+
+VALIDACIÓN DE CONSISTENCIA
+---------------------------
+
+• **TAM-EMPRESA vs PERSONAL real:**
+
+  Categoría        | Rango Esperado  | % Inconsistentes
+  -----------------|-----------------|------------------
+  MICRO EMPRESA    | 1-10 empleados  | 22.0%
+  PEQUEÑA EMPRESA  | 11-50 empleados | 59.1%
+  MEDIANA EMPRESA  | 51-200          | 63.8%
+  GRAN EMPRESA     | 201+            | 56.1%
+
+• **Problema:** Alta inconsistencia entre clasificación y datos reales
+• **Solución:** Reclasificación basada en PERSONAL real
+
+[PANTALLAZO SUGERIDO 1]
+→ Gráfica: Histogramas comparativos ANTES/DESPUÉS de limpieza
+→ Split screen mostrando corrección de distribución
+
+[PANTALLAZO SUGERIDO 2]
+→ Código: Método clean_personal_column() con estrategias
+→ Demuestra decisión metodológica fundamentada
+
+[PANTALLAZO SUGERIDO 3]
+→ Tabla de estadísticas: Media, mediana, P99, outliers antes/después
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║ SLIDE 4: METODOLOGÍA - TRANSFORMACIÓN Y ANÁLISIS DESCRIPTIVO              ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+TRANSFORMACIÓN A FORMATO TIDY
+------------------------------
+
+• **Conversión de formato wide a long:**
+  - De: Múltiples columnas de períodos (2015_Ene-Mar, 2015_Feb-Abr...)
+  - A: Columnas estructuradas (Ciudad, Indicador, Periodo, Valor)
+
+• **Filtrado temporal:**
+  - Foco en últimos 10 años (2015-2025)
+  - Permite análisis pre/post pandemia
+
+• **Resultado final - Dataset GEIH:**
+  - 5,083 registros en formato long
+  - 35 indicadores únicos
+  - 169 períodos temporales
+  - 4 datasets consolidados
+
+ANÁLISIS DESCRIPTIVO APLICADO
+------------------------------
+
+• **Análisis temporal de tendencias:**
+  - Evolución de tasas: desempleo, ocupación, participación
+  - Identificación de puntos de inflexión (pico desempleo 2020: 25.5%)
+  - Cálculo de promedios móviles y tendencias
+
+• **Análisis sectorial:**
+  - Clasificación por 21 sectores CIIU
+  - Top 10 sectores por empleo generado
+  - Identificación de sectores dominantes (Comercio: 31.2%)
+
+• **Análisis empresarial:**
+  - Distribución por tamaño de empresa (Micro: 97%)
+  - Distribución por municipio (Armenia: 62%)
+  - Análisis de creación de empresas por año
+
+• **Análisis comparativo:**
+  - Pre-pandemia (2015-2019) vs Post-pandemia (2020-2025)
+  - Desempleo vs Autoempleo (relación inversa)
+  - GEIH vs Registro Mercantil (coherencia de tendencias)
+
+INDICADORES CLAVE CALCULADOS
+-----------------------------
+
+**Mercado Laboral:**
+• Tasa Global de Participación (TGP)
+• Tasa de Ocupación (TO)
+• Tasa de Desocupación (TD)
+• Tasa de Subocupación (TS)
+• Autoempleo (trabajadores por cuenta propia)
+
+**Dinámica Empresarial:**
+• Total de empresas registradas por año
+• Distribución por sector económico (CIIU)
+• Evolución de sectores clave (turismo, comercio)
+• Personal empleado por sector
+
+HERRAMIENTAS Y TECNOLOGÍAS
+---------------------------
+
+• **Lenguaje:** Python 3.x
+• **Análisis de datos:** Pandas, NumPy
+• **Visualización:** Matplotlib, Seaborn, Plotly
+• **Validación:** Loguru (logging), custom validators
+• **Gestión de datos:** SQLAlchemy, CSV exports
+
+[PANTALLAZO SUGERIDO 1]
+→ Código: Función transform_to_long_format()
+→ Muestra el pd.melt() y filtrado por años
+
+[PANTALLAZO SUGERIDO 2]
+→ Gráfica: Evolución Tasa de Desempleo 2015-2025
+→ Primera visualización del análisis final
+
+[PANTALLAZO SUGERIDO 3]
+→ Tabla: Resumen de datasets finales (registros, columnas, período)
+
+
+================================================================================
+PANTALLAZOS PRIORITARIOS POR SLIDE
+================================================================================
+
+SLIDE 1 - RECOLECCIÓN:
+----------------------
+1. [CÓDIGO] extract_armenia_data() - armenia_geih_data_preparation.ipynb
+   - Sección: Celda de función con búsqueda de "Armenia"
+   - Líneas clave: 50-70 aproximadamente
+   - Muestra: Complejidad de extracción multi-año
+
+2. [OPCIONAL - TABLA] Resumen de archivos cargados
+   - Dataset | Registros | Columnas | Tamaño
+   - Demuestra volumen de datos procesados
+
+
+SLIDE 2 - LIMPIEZA:
+-------------------
+1. [GRÁFICA] Box plot PERSONAL (escala log) ANTES de limpieza
+   - business_registry_data_quality_analysis.ipynb
+   - Celda 12 o 13
+   - Muestra outliers extremos
+
+2. [TABLA] Top 10 valores PERSONAL más altos
+   - business_registry_data_quality_analysis.ipynb
+   - Celda 11
+   - Evidencia: 2,147,483,647 y otros valores imposibles
+
+3. [OPCIONAL - TABLA] Estrategias de manejo de valores faltantes
+   - Mostrar las decisiones tomadas
+
+
+SLIDE 3 - CORRECCIÓN:
+---------------------
+1. [GRÁFICA PRINCIPAL] Histogramas comparativos ANTES/DESPUÉS
+   - business_registry_data_quality_analysis.ipynb
+   - Celda 26 (6 paneles)
+   - Crítico para mostrar impacto de limpieza
+
+2. [CÓDIGO] Método clean_personal_column()
+   - business_registry_cleaner.py
+   - Líneas 426-518
+   - Muestra estrategias (conservative, moderate, strict)
+
+3. [TABLA] Estadísticas comparativas
+   - Antes: Media 85,020 | Después: Media 2.4
+   - Muestra corrección numérica
+
+
+SLIDE 4 - TRANSFORMACIÓN:
+--------------------------
+1. [CÓDIGO] transform_to_long_format()
+   - armenia_geih_data_preparation.ipynb
+   - Celda 14
+   - Muestra pd.melt() y filtrado temporal
+
+2. [GRÁFICA] Evolución Tasa de Desempleo Armenia 2015-2025
+   - armenia_geih_unemployment_analysis.ipynb
+   - Primera gráfica del análisis
+   - Transición a resultados
+
+3. [TABLA] Resumen final de datasets
+   - Dataset | Registros | Indicadores | Períodos
+   - Cierre metodológico
+
+
+================================================================================
+NOTAS PARA LA PRESENTACIÓN
+================================================================================
+
+TIMING SUGERIDO:
+----------------
+- Slide 1 (Recolección): 1.5 min
+- Slide 2 (Limpieza): 2 min
+- Slide 3 (Corrección): 2.5 min ← MÁS IMPORTANTE
+- Slide 4 (Transformación): 1.5 min
+- TOTAL: ~7.5 min metodología
+
+ÉNFASIS EN SLIDE 3:
+-------------------
+Este es el slide más crítico porque:
+1. Demuestra rigor científico en la limpieza
+2. Muestra toma de decisiones basada en datos
+3. Evidencia el impacto dramático: 99.997% reducción
+4. Justifica por qué los resultados finales son confiables
+
+MENSAJE CLAVE PARA CADA SLIDE:
+-------------------------------
+1. "Consolidamos 53k+ registros de fuentes oficiales (DANE, C. Comercio)"
+2. "Detectamos inconsistencias críticas que requerían corrección"
+3. "Aplicamos estrategia conservadora: <0.1% datos afectados, 99.9% error corregido"
+4. "Datos limpios y estructurados listos para análisis temporal y sectorial"
+
+TRANSICIÓN A RESULTADOS:
+-------------------------
+"Con esta metodología rigurosa de limpieza y validación, obtuvimos datos
+confiables que nos permitieron identificar las siguientes tendencias..."
+
+[Continuar con slides de Resultados/Análisis Descriptivo]
